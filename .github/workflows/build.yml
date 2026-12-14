@@ -1,0 +1,31 @@
+name: Build APK
+on:
+  workflow_dispatch:
+    inputs:
+      app_name: {description: App name, required: true, default: "تطبيقي"}
+      site_url: {description: Site URL, required: true, default: "https://raseel.pages.dev"}
+      job_id: {description: Job id, required: true, default: "manual"}
+permissions: {contents: write}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build APK
+        env:
+          APP_NAME: ${{ inputs.app_name }}
+          SITE_URL: ${{ inputs.site_url }}
+          KEYSTORE_B64: ${{ secrets.BUILDER_KEYSTORE_B64 }}
+        run: bash build.sh
+      - name: Publish release
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          TAG="build-${{ inputs.job_id }}"
+          gh release create "$TAG" app.apk --title "${{ inputs.app_name }}" --notes "Built by Raseel" || \
+          gh release upload "$TAG" app.apk --clobber
